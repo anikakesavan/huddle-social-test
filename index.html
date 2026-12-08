@@ -195,7 +195,8 @@ const firebaseConfig = {
   messagingSenderId: "916376403531",
   appId: "1:916376403531:web:650f24a51bcf2fbf0ed7ce"
 };
-const fb = initializeApp(firebaseConfig);
+// the -test copy keeps its own sign-ins so testing never touches real accounts
+const fb = location.pathname.includes('-test') ? initializeApp(firebaseConfig, 'huddle-test') : initializeApp(firebaseConfig);
 if (new URLSearchParams(location.search).get('join')) document.addEventListener('DOMContentLoaded', () => {});
 const auth = getAuth(fb), db = getFirestore(fb);
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };

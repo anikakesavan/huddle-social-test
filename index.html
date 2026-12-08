@@ -511,6 +511,14 @@ async function joinCall(chatId, video, known) {
   for (const uid of snap.data().participants) if (uid !== me.uid) makeOffer(uid);
 }
 
+// Prefer VP8: hardware H.264 on some laptops sends pink/purple washed-out video
+function preferVP8(tx) {
+  try {
+    const caps = RTCRtpReceiver.getCapabilities?.('video')?.codecs; if (!caps || !tx.setCodecPreferences) return;
+    const rank = c => /vp8/i.test(c.mimeType) ? 0 : /vp9/i.test(c.mimeType) ? 1 : /h264/i.test(c.mimeType) ? 3 : 2;
+    tx.setCodecPreferences([...caps].sort((a, b) => rank(a) - rank(b)));
+  } catch (e) {}
+}
 function newPeer(uid, offerer) {
   const pc = new RTCPeerConnection(ICE);
   const remote = new MediaStream();
@@ -520,6 +528,7 @@ function newPeer(uid, offerer) {
     // one audio + one video slot; the video slot exists even in voice calls so screen share works
     peer.audioTx = pc.addTransceiver(call.stream.getAudioTracks()[0] || 'audio', { direction: 'sendrecv', streams: [call.stream] });
     peer.videoTx = pc.addTransceiver(call.screen || call.stream.getVideoTracks()[0] || 'video', { direction: 'sendrecv', streams: [call.stream] });
+    preferVP8(peer.videoTx);
   }
   pc.ontrack = e => {
     remote.getTracks().filter(t => t.kind === e.track.kind).forEach(t => remote.removeTrack(t));
@@ -556,7 +565,7 @@ async function onSignal({ from, type, data }) {
     for (const tx of p.pc.getTransceivers()) {
       tx.direction = 'sendrecv';
       if (tx.receiver.track.kind === 'audio') { p.audioTx = tx; await tx.sender.replaceTrack(call.stream.getAudioTracks()[0] || null); }
-      else { p.videoTx = tx; await tx.sender.replaceTrack(call.screen || call.stream.getVideoTracks()[0] || null); }
+      else { p.videoTx = tx; preferVP8(tx); await tx.sender.replaceTrack(call.screen || call.stream.getVideoTracks()[0] || null); }
       tx.sender.setStreams?.(call.stream);
     }
     await p.pc.setLocalDescription(await p.pc.createAnswer());

@@ -197,7 +197,9 @@ const firebaseConfig = {
   appId: "1:916376403531:web:650f24a51bcf2fbf0ed7ce"
 };
 // the -test copy keeps its own sign-ins so testing never touches real accounts
-const fb = location.pathname.includes('-test') ? initializeApp(firebaseConfig, 'huddle-test') : initializeApp(firebaseConfig);
+const sandbox = sessionStorage.getItem('sb') || new URLSearchParams(location.search).get('sb');
+if (sandbox) sessionStorage.setItem('sb', sandbox);
+const fb = location.pathname.includes('-test') ? initializeApp(firebaseConfig, 'huddle-test' + (sandbox ? '-' + sandbox : '')) : initializeApp(firebaseConfig);
 if (new URLSearchParams(location.search).get('join')) document.addEventListener('DOMContentLoaded', () => {});
 const auth = getAuth(fb), db = getFirestore(fb);
 const EMERGENCY_URL = 'https://www.khanacademy.org/test-prep/digital-sat';

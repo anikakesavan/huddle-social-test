@@ -6,12 +6,26 @@
 <title>Huddle</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+// pick the theme before the page draws, so there's no white flash in dark mode
+(function(){ var t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; })();
+</script>
 <style>
 :root{
   --bg:#f5f5f7; --surface:#fff; --surface2:#f2f2f7; --line:#e5e5ea; --text:#1d1d1f; --muted:#6e6e73; --faint:#aeaeb2;
   --accent:#0a84ff; --accent-soft:#e8f1ff; --green:#34c759; --red:#ff3b30; --bubble:#e9e9eb;
   --r:14px; --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.06);
+  --hover:#e8e8ed; --glass:rgba(255,255,255,.85); --glass2:rgba(255,255,255,.92); --danger-bg:#fff0ef; --danger-hover:#ffe2e0; --live-bg:#e6f7eb; --live-fg:#1f8a3c; --overlay:rgba(0,0,0,.3);
+  color-scheme:light;
 }
+:root[data-theme=dark]{
+  --bg:#000; --surface:#1c1c1e; --surface2:#2c2c2e; --line:#38383a; --text:#f5f5f7; --muted:#98989d; --faint:#636366;
+  --accent:#0a84ff; --accent-soft:#0a84ff26; --bubble:#3a3a3c; --hover:#3a3a3c;
+  --glass:rgba(28,28,30,.85); --glass2:rgba(44,44,46,.92); --danger-bg:#ff453a26; --danger-hover:#ff453a40; --live-bg:#30d15826; --live-fg:#30d158; --overlay:rgba(0,0,0,.55);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.4); --red:#ff453a; --green:#30d158;
+  color-scheme:dark;
+}
+body,#side,#chat,#panel,.card,.composer .pill{transition:background .2s,border-color .2s,color .2s}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font-family:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -22,9 +36,9 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:999px;font-weight:600;font-size:14px;background:var(--surface2);transition:background .15s}
-.btn:hover{background:#e8e8ed}
+.btn:hover{background:var(--hover)}
 .btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:#0071e3}
-.btn.danger{background:#fff0ef;color:var(--red)}.btn.danger:hover{background:#ffe2e0}
+.btn.danger{background:var(--danger-bg);color:var(--red)}.btn.danger:hover{background:var(--danger-hover)}
 .btn.small{height:28px;padding:0 10px;font-size:13px}
 .icon-btn{width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--accent)}
 .icon-btn:hover{background:var(--surface2)}
@@ -38,13 +52,13 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 
 /* login */
 #login{height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:32px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+.card{position:relative;background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:32px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
 .logo{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:700;letter-spacing:-.02em}
 .logo .mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#34c759,#0a84ff);display:flex;align-items:center;justify-content:center;color:#fff}
 .sub{color:var(--muted);font-size:14px;line-height:1.45}
 .divider{display:flex;align-items:center;gap:10px;color:var(--faint);font-size:12px}.divider:before,.divider:after{content:"";flex:1;height:1px;background:var(--line)}
 .err{color:var(--red);font-size:13px;min-height:16px}
-.gbtn{height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600}
+.gbtn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;gap:10px;font-weight:600}
 .gbtn:hover{background:var(--surface2)}
 
 /* layout */
@@ -66,7 +80,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .row .last{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .row.unread .name{color:var(--text)}.row.unread .last{color:var(--text);font-weight:600}
 .badge{min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
-.live-pill{font-size:11px;font-weight:600;color:#1f8a3c;background:#e6f7eb;border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px}
+.live-pill{font-size:11px;font-weight:600;color:var(--live-fg);background:var(--live-bg);border-radius:999px;padding:2px 8px;display:inline-flex;align-items:center;gap:4px}
 .live-pill:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green)}
 .handle{font-size:13px;color:var(--muted)}
 
@@ -74,7 +88,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);text-align:center;padding:30px}
 .empty h2{color:var(--text);font-size:20px;font-weight:600}
 #chat{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface)}
-.chat-head{height:64px;display:flex;align-items:center;gap:12px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.85);backdrop-filter:blur(20px)}
+.chat-head{height:64px;display:flex;align-items:center;gap:12px;padding:0 12px 0 16px;border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(20px)}
 .chat-head .info{flex:1;min-width:0;cursor:pointer}
 .chat-head .n{font-weight:600}.chat-head .s{font-size:12px;color:var(--muted)}
 #back{display:none}
@@ -141,7 +155,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 
 /* notifications */
 #toasts{position:fixed;top:14px;right:14px;z-index:50;display:flex;flex-direction:column;gap:8px;width:340px;max-width:calc(100vw - 28px)}
-.toast{background:rgba(255,255,255,.92);backdrop-filter:blur(20px);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:12px 14px;display:flex;gap:12px;align-items:center;animation:in .25s ease;cursor:pointer;color:var(--text)}
+.toast{background:var(--glass2);backdrop-filter:blur(20px);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.15);padding:12px 14px;display:flex;gap:12px;align-items:center;animation:in .25s ease;cursor:pointer;color:var(--text)}
 .toast .t{font-weight:600;font-size:14px}.toast .d{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast .meta{flex:1;min-width:0}
 .toast.ring{cursor:default;flex-wrap:wrap}
@@ -153,7 +167,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(52,199,89,.25)}}
 
 /* modal */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:40;padding:20px}
+.modal{position:fixed;inset:0;background:var(--overlay);display:flex;align-items:center;justify-content:center;z-index:40;padding:20px}
 .modal .card h2{font-size:20px;font-weight:700}
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:60;display:flex;align-items:center;justify-content:center;cursor:zoom-out}
 .viewer img{max-width:94vw;max-height:94vh;border-radius:8px}
@@ -188,11 +202,14 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></symbol>
   <symbol id="i-remove" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 9h6"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 16l-4-4 4-4M5 12h10"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="i-user-plus" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/></symbol>
 </svg>
 
 <section id="login">
   <div class="card">
+    <button class="icon-btn themeBtn" style="position:absolute;top:14px;right:14px" title="Light / dark mode"></button>
     <div class="logo"><div class="mark"><svg class="i"><use href="#i-chat"/></svg></div>Huddle</div>
     <p class="sub" id="loginSub">Message, call and video chat with your friends.</p>
     <button class="gbtn" id="googleBtn"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.8-6A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.7z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>Continue with Google</button>
@@ -212,6 +229,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
       <div class="av sm" id="meAv"></div>
       <h1>Chats</h1>
       <button class="icon-btn" id="newGroupBtn" title="New group"><svg class="i"><use href="#i-users"/></svg></button>
+      <button class="icon-btn themeBtn" title="Light / dark mode"></button>
       <button class="icon-btn" id="outBtn" title="Log out"><svg class="i"><use href="#i-logout"/></svg></button>
     </div>
     <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="searchIn" placeholder="Search or add people" autocomplete="off"></div>
@@ -355,6 +373,17 @@ function when(t) {
   if (now - d < 6 * 864e5) return d.toLocaleDateString([], { weekday: 'short' });
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
+
+/* ---------- light / dark mode ---------- */
+function paintThemeBtns() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  document.querySelectorAll('.themeBtn').forEach(b => { b.innerHTML = icon(dark ? 'sun' : 'moon'); b.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; });
+}
+function setTheme(t, save = true) { document.documentElement.dataset.theme = t; if (save) localStorage.setItem('theme', t); paintThemeBtns(); }
+document.querySelectorAll('.themeBtn').forEach(b => b.onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+// follow the device setting live, unless the person picked one themselves
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { if (!localStorage.getItem('theme')) setTheme(e.matches ? 'dark' : 'light', false); });
+paintThemeBtns();
 
 /* ---------- sounds (made in the browser, no files) ---------- */
 let actx;
@@ -686,7 +715,7 @@ function renderMembers() {
     const u = uid === me.uid ? users[me.uid] : users[uid];
     const el = document.createElement('div'); el.className = 'row member'; el.style.cursor = 'default';
     const av = document.createElement('div'); av.className = 'av sm'; setAvatar(av, u, { dot: true });
-    const tags = (uid === me.uid ? '<span class="tag">You</span>' : '') + (c.isGroup && c.createdBy === uid ? '<span class="tag">Admin</span>' : '') + (live.includes(uid) ? '<span class="tag" style="color:#1f8a3c;background:#e6f7eb">In call</span>' : '');
+    const tags = (uid === me.uid ? '<span class="tag">You</span>' : '') + (c.isGroup && c.createdBy === uid ? '<span class="tag">Admin</span>' : '') + (live.includes(uid) ? '<span class="tag" style="color:var(--live-fg);background:var(--live-bg)">In call</span>' : '');
     const canAct = c.isGroup && isAdmin(c) && uid !== me.uid;
     el.innerHTML = `<div class="meta"><div class="name">${esc(u?.name || '…')}${tags}</div><div class="last">${isOnline(u) ? 'Online' : (u?.username ? '@' + esc(u.username) : '')}</div>${canAct ? '<div class="acts"><button class="btn danger small" data-a="remove">Remove</button></div>' : ''}</div>`;
     el.prepend(av);

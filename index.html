@@ -180,6 +180,7 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 #buzzRing{position:fixed;inset:0;z-index:101;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;animation:buzzFlash .35s infinite}
 @keyframes buzzFlash{0%,100%{background:#ff3b30}50%{background:#5e5ce6}}
 #buzzRing .big{font-size:56px;font-weight:800;letter-spacing:-1.5px;line-height:1.05}
+#buzzRing .shake{animation:shake .3s}
 #buzzRing .btn{height:52px;padding:0 30px;font-size:18px;background:#fff;color:#ff3b30}
 .cbtn.wake{color:#ffd60a}.cbtn.wake[disabled]{opacity:.4}
 #alarmRing .shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
@@ -378,6 +379,8 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 <div id="buzzRing" class="hidden">
   <div class="big" id="buzzWho"></div>
   <div style="font-size:20px;font-weight:600;opacity:.9">is waking you up!</div>
+  <div style="font-size:22px;font-weight:700" id="buzzQ"></div>
+  <input class="field" id="buzzA" inputmode="numeric" autocomplete="off" placeholder="Answer to stop it" style="max-width:240px;text-align:center;font-size:22px;height:52px;color:#1d1d1f;background:#fff">
   <button class="btn" id="buzzOk">I'm up</button>
 </div>
 
@@ -1291,7 +1294,8 @@ function startCallChat() {
 }
 
 /* ---------- wake them up: a loud siren on the other person's device ---------- */
-let siren = null, sirenTimer = null, buzzFrom = null;
+let siren = null, sirenTimer = null, buzzFrom = null, buzzQ = null, buzzVibe = null;
+const BUZZ_MAX_S = 300;   // keeps going until they solve the problem, up to 5 minutes
 function playSiren(seconds = 15) {
   unlockAudio(); stopSiren();
   const t = actx.currentTime, out = actx.createGain(), shaper = actx.createWaveShaper(), curve = new Float32Array(256);
@@ -1309,12 +1313,19 @@ function playSiren(seconds = 15) {
 function stopSiren() { if (!siren) return; siren.oscs.forEach(o => { try { o.stop(); } catch (e) {} }); siren.out.disconnect(); siren = null; }
 function onBuzz(from) {
   buzzFrom = from; $('buzzWho').textContent = users[from]?.name || 'Someone';
-  $('buzzRing').classList.remove('hidden'); playSiren(15);
-  navigator.vibrate?.([800, 200, 800, 200, 800, 200, 800]);
-  clearTimeout(sirenTimer); sirenTimer = setTimeout(endBuzz, 15000);
+  if (siren) return;   // already going, a second press doesn't restart it
+  buzzQ = makeWakeChallenge(); $('buzzQ').textContent = buzzQ.q; $('buzzA').value = '';
+  $('buzzRing').classList.remove('hidden'); playSiren(BUZZ_MAX_S);
+  const vibe = () => navigator.vibrate?.([900, 150, 900, 150]); vibe(); buzzVibe = setInterval(vibe, 2100);
+  clearTimeout(sirenTimer); sirenTimer = setTimeout(endBuzz, BUZZ_MAX_S * 1000);
+  setTimeout(() => $('buzzA').focus(), 50);
 }
-function endBuzz() { clearTimeout(sirenTimer); stopSiren(); navigator.vibrate?.(0); $('buzzRing').classList.add('hidden'); }
-$('buzzOk').onclick = () => { endBuzz(); if (call && buzzFrom) signal(buzzFrom, 'buzzack', {}).catch(() => {}); };
+function endBuzz() { clearTimeout(sirenTimer); clearInterval(buzzVibe); stopSiren(); navigator.vibrate?.(0); $('buzzRing').classList.add('hidden'); }
+$('buzzOk').onclick = () => {
+  if (+$('buzzA').value.trim() !== buzzQ?.a) { $('buzzA').value = ''; $('buzzA').classList.remove('shake'); void $('buzzA').offsetWidth; $('buzzA').classList.add('shake'); $('buzzA').focus(); return; }
+  endBuzz(); if (call && buzzFrom) signal(buzzFrom, 'buzzack', {}).catch(() => {});
+};
+$('buzzA').onkeydown = e => { if (e.key === 'Enter') $('buzzOk').click(); };
 $('wakeBtn').onclick = async () => {
   if (!call) return;
   const targets = Object.keys(call.peers);

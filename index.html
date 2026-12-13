@@ -362,11 +362,11 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 #petDockArt{position:relative;width:68px;height:68px;transition:transform .15s,filter .15s;pointer-events:none}
 #petDockName{font-size:11px;font-weight:600;background:var(--glass);backdrop-filter:blur(8px);border-radius:999px;padding:1px 8px;margin-top:-4px;box-shadow:var(--shadow);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #petDock[data-mood=hungry] #petDockName:after,#petDock[data-mood=bored] #petDockName:after,#petDock[data-mood=lonely] #petDockName:after{content:' !';color:var(--red)}
-#petCard{position:absolute;right:14px;bottom:96px;z-index:4;width:280px;background:var(--surface);border-radius:20px;box-shadow:0 16px 44px rgba(0,0,0,.25);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;animation:pop2 .16s ease-out}
+#petCard{position:absolute;right:14px;top:10px;max-height:calc(100% - 20px);overflow-y:auto;z-index:4;width:280px;background:var(--surface);border-radius:20px;box-shadow:0 16px 44px rgba(0,0,0,.25);border:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;animation:pop2 .16s ease-out}
 @keyframes pop2{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .pc-top{display:flex;align-items:center;gap:6px}.pc-top .t{flex:1}
 #petName{font-weight:700;font-size:17px}#petLvl,#petMood{font-size:12px;color:var(--muted)}
-#petArt{position:relative;width:130px;height:130px;align-self:center}
+#petArt{position:relative;width:104px;height:104px;align-self:center;flex:none}
 .pbars{display:flex;flex-direction:column;gap:6px}
 .pbar{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .pbar div{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden}
@@ -2058,7 +2058,8 @@ function paintPet() {
   if ($('petCard').classList.contains('hidden')) return;
   // open the card on the side away from the pet
   const left = $('petDock').offsetLeft + 40 > $('dropZone').clientWidth / 2;
-  $('petCard').style.left = left ? '14px' : 'auto'; $('petCard').style.right = left ? 'auto' : '14px';
+  const wide = innerWidth > 760;   // on phones the card spans the width instead
+  $('petCard').style.left = !wide ? '' : left ? '14px' : 'auto'; $('petCard').style.right = !wide ? '' : left ? 'auto' : '14px';
   $('petArt').innerHTML = petSvg(pet, now.mood) + (now.sleeping ? '<span class="zzz">z<b>z</b><i>z</i></span>' : '');
   $('petName').textContent = pet.name; $('petLvl').textContent = `Level ${now.level} ${PET_KINDS[pet.kind] || ''}`;
   const wakeIn = Math.max(1, Math.ceil(((pet.sleepUntil || 0) - Date.now()) / 60000));
@@ -2068,8 +2069,8 @@ function paintPet() {
   $('petPlay').disabled = now.sleeping || tired; $('petTrick').disabled = now.sleeping || tired; $('petBath').disabled = now.sleeping;
   $('petNap').textContent = now.sleeping ? 'Wake up' : 'Nap';
   const by = pet.actBy ? (pet.actBy === me.uid ? 'You' : (users[pet.actBy]?.name || 'Someone').split(' ')[0]) : '';
-  const verb = { feed: 'fed', play: 'played with', pet: 'petted', adopt: 'adopted', bath: 'gave a bath to', nap: 'put down for a nap', wake: 'woke up' }[pet.act];
-  $('petLast').textContent = !by ? '' : pet.act === 'trick' ? `${by} asked ${pet.name} for a trick: ${pet.name} ${TRICKS[pet.trick] || 'did a trick'}` : verb ? `${by} ${verb} ${pet.name}${ms(pet.actAt) ? ' · ' + when(pet.actAt) : ''}` : '';
+  const P = pet.name, line = { feed: `fed ${P}`, play: `played with ${P}`, pet: `petted ${P}`, adopt: `adopted ${P}`, bath: `gave ${P} a bath`, nap: `put ${P} down for a nap`, wake: `woke ${P} up`, trick: `asked for a trick and ${P} ${TRICKS[pet.trick] || 'did a trick'}` }[pet.act];
+  $('petLast').textContent = by && line ? `${by} ${line}${ms(pet.actAt) ? ' · ' + when(pet.actAt) : ''}` : '';
   $('petOwnerActs').classList.toggle('hidden', !amPlus());
 }
 let petBusy = false;

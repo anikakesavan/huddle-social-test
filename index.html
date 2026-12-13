@@ -111,6 +111,23 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 #msgMenu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:9px;font-size:14px;text-align:left;color:var(--text)}
 #msgMenu button:hover{background:var(--hover)}#msgMenu button svg{width:17px;height:17px;flex:none}
 #msgMenu button.danger{color:var(--red)}
+.bubble.selected{outline:2.5px solid var(--accent);outline-offset:2px}
+#messages.selecting .bubble{cursor:pointer}#messages.selecting .msg-more{display:none}
+.bubble.pending-hide{display:none!important}
+#selBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:var(--glass2);backdrop-filter:blur(20px)}
+#selBar .n{flex:1;font-weight:600;font-size:15px}
+#delModal .card{max-width:340px;text-align:center}
+#delModal .del-opts{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+#delModal .del-opts button{width:100%;justify-content:center;padding:11px;border-radius:12px;font-weight:600}
+#delModal .del-opts .danger{color:var(--red)}
+.wall-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:4px 0 2px}
+.wall-grid button{aspect-ratio:9/14;border-radius:12px;background-size:cover;background-position:center;border:2px solid transparent;padding:0}
+.wall-grid button.on{border-color:var(--accent)}
+.wall-grid button.roll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--surface2);font-size:11px;font-weight:600;color:var(--muted)}
+.wall-grid button.roll svg{width:20px;height:20px}
+.wall-sec{font-size:12px;font-weight:700;color:var(--muted);text-transform:none;margin-top:10px}
+.blur-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;margin:8px 0}
+.bg-more summary{cursor:pointer;font-size:13px;color:var(--muted);margin:6px 0}
 #camModal .card{max-width:560px;width:100%;padding:16px}
 #camView{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;margin:12px 0}
 #camView video,#camView img{width:100%;height:100%;object-fit:cover;display:block}
@@ -752,14 +769,17 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
     <p class="sub" id="bgNote"></p>
     <div class="bg-prev"><div class="chat-bg" id="bgPrevImg"></div><div class="bg-empty" id="bgEmpty">No photo yet</div>
       <div class="bg-bubbles"><div class="pv-b them">this looks so good</div><div class="pv-b me">right?? new background</div></div></div>
-    <button class="btn" id="bgPick"><svg class="i"><use href="#i-image"/></svg>Choose a photo</button><input type="file" id="bgFile" accept="image/*" class="hidden">
+    <div class="wall-sec">For us</div>
+    <div class="wall-grid" id="wallGrid"><button class="roll" id="bgPick" title="Pick a photo from your files"><svg class="i"><use href="#i-image"/></svg>Camera roll</button></div><input type="file" id="bgFile" accept="image/*" class="hidden">
+    <label class="blur-row">Blur <input type="checkbox" id="bgBlurOn" class="switch"></label>
+    <details class="bg-more"><summary>More adjustments</summary>
     <div class="sliders">
       <label>Brightness <span id="bgBrightV"></span><input type="range" id="bgBright" min="30" max="150"></label>
       <label>Blur <span id="bgBlurV"></span><input type="range" id="bgBlur" min="0" max="20"></label>
       <label>Opacity <span id="bgOpacityV"></span><input type="range" id="bgOpacity" min="15" max="100"></label>
       <label>Left / right <span id="bgXV"></span><input type="range" id="bgX" min="0" max="100"></label>
       <label>Up / down <span id="bgYV"></span><input type="range" id="bgY" min="0" max="100"></label>
-    </div>
+    </div></details>
     <div style="display:flex;gap:8px"><button class="btn" id="bgReset">Reset to default</button><span style="flex:1"></span><button class="btn" id="bgCancel">Cancel</button><button class="btn primary" id="bgSave">Save</button></div>
   </div>
 </div>
@@ -1164,6 +1184,7 @@ function renderHead() {
 }
 
 function openChat(id) {
+  endSelect();
   if (!chats[id]) return;
   activeChat = id; markRead(id); $('app').classList.add('inchat');
   $('noChat').classList.add('hidden'); $('chat').classList.remove('hidden');
@@ -1175,7 +1196,7 @@ function openChat(id) {
   });
   if (matchMedia('(min-width:761px)').matches) $('msgIn').focus();
 }
-function closeChat() { activeChat = null; unsubMsgs?.(); unwatchPet(); unwatchWall(); $('chat').classList.add('hidden'); $('panel').classList.add('hidden'); $('noChat').classList.remove('hidden'); $('app').classList.remove('inchat'); renderList(); }
+function closeChat() { endSelect(); activeChat = null; unsubMsgs?.(); unwatchPet(); unwatchWall(); $('chat').classList.add('hidden'); $('panel').classList.add('hidden'); $('noChat').classList.remove('hidden'); $('app').classList.remove('inchat'); renderList(); }
 $('back').onclick = () => { $('app').classList.remove('inchat'); };
 $('chatInfo').onclick = () => { $('panel').classList.remove('hidden'); renderMembers(); };
 
@@ -1225,12 +1246,19 @@ function chatNote(chatId, text, groupKey) {   // groupKey: the same thing again 
 
 /* ---------- deleting messages (like WhatsApp) and whole chats ---------- */
 // "Delete for everyone": your own messages; in a group the admin can also do anyone's; the app owner can do any
-const canDeleteMsg = (m, chatId) => m.from === me.uid || me.uid === ownerUid || (chats[chatId]?.isGroup && chats[chatId]?.createdBy === me.uid);
+// WhatsApp rules: "Delete for everyone" works for 2 days after sending (your own messages, or anyone's if you're the group admin)
+const DELETE_WINDOW_MS = 2 * 24 * 3600e3;
+const msgTime = m => m.at?.toMillis?.() ?? (m.at?.seconds ? m.at.seconds * 1000 : Date.now());
+const canDeleteMsg = (m, chatId) => me.uid === ownerUid || ((m.from === me.uid || (chats[chatId]?.isGroup && chats[chatId]?.createdBy === me.uid)) && Date.now() - msgTime(m) < DELETE_WINDOW_MS);
 function paintDeleted(b, m) {
   b.className = 'bubble deleted';
-  b.innerHTML = icon('ban') + `<span>${m.from === me.uid ? 'You deleted this message' : 'This message was deleted'}</span>`;
+  const byAdmin = m.deletedBy && m.deletedBy !== m.from;
+  const text = byAdmin ? (m.deletedBy === me.uid ? 'You deleted this message' : `This message was deleted by admin ${firstName(m.deletedBy)}`)
+    : m.from === me.uid ? 'You deleted this message' : 'This message was deleted';
+  b.innerHTML = icon('ban') + `<span>${esc(text)}</span>`;
 }
 function addMsgMenu(b, chatId, id, m) {
+  b._m = m; b._chat = chatId;
   const more = document.createElement('button'); more.className = 'msg-more'; more.title = 'Message options'; more.innerHTML = icon('chev');
   more.onclick = e => { e.stopPropagation(); const r = more.getBoundingClientRect(); openMsgMenu(r.left, r.bottom + 4, chatId, id, m); };
   b.appendChild(more);
@@ -1244,8 +1272,9 @@ function openMsgMenu(x, y, chatId, id, m) {
   const menu = document.createElement('div'); menu.id = 'msgMenu';
   const items = [];
   if (!m.deleted && m.text) items.push(['copy', 'Copy', () => navigator.clipboard?.writeText(m.text).then(() => toast('Copied')).catch(() => {})]);
-  items.push(['eye-off', 'Delete for me', () => deleteForMe(chatId, id)]);
-  if (!m.deleted && canDeleteMsg(m, chatId)) items.push(['trash', 'Delete for everyone', () => deleteForEveryone(chatId, id, m), 'danger']);
+  if (!m.deleted && m.image) items.push(['image', 'Set as chat wallpaper', () => amPlus() ? openBgEditor('chat', m.image) : openPlus('bg')]);
+  if (chatId === activeChat) items.push(['check', 'Select', () => startSelect(id)]);
+  items.push(['trash', 'Delete', () => askDelete(chatId, [id]), 'danger']);
   menu.innerHTML = items.map(([ic, label, , cls], i) => `<button data-i="${i}" class="${cls || ''}">${icon(ic)}${label}</button>`).join('');
   menu.onclick = e => { const btn = e.target.closest('button'); if (!btn) return; closeMsgMenu(); items[+btn.dataset.i][2](); };
   document.body.appendChild(menu);
@@ -1267,19 +1296,79 @@ function watchHidden(chatId) {
     set.forEach(x => { removeMsg($('messages'), x); removeMsg($('callMsgs'), x); });
   }, () => {});
 }
-async function deleteForMe(chatId, id) {
-  hiddenFor(chatId).add(id); removeMsg($('messages'), id); removeMsg($('callMsgs'), id);
-  try { await setDoc(doc(db, 'chats', chatId, 'hidden', me.uid), { ids: arrayUnion(id) }, { merge: true }); }
-  catch (e) { toast("Couldn't delete that", e.message); }
+// WhatsApp's "Delete message?" box: Delete for everyone / Delete for me / Cancel
+function msgById(id) { return document.querySelector(`#messages [data-mid="${id}"]`)?._m || document.querySelector(`#callMsgs [data-mid="${id}"]`)?._m; }
+function askDelete(chatId, ids) {
+  ids = ids.filter(Boolean); if (!ids.length) return;
+  const msgs = ids.map(msgById);
+  const everyone = msgs.every(m => m && !m.deleted && canDeleteMsg(m, chatId));
+  document.getElementById('delModal')?.remove();
+  const md = document.createElement('div'); md.id = 'delModal'; md.className = 'modal';
+  md.innerHTML = `<div class="card"><h2>${ids.length > 1 ? `Delete ${ids.length} messages?` : 'Delete message?'}</h2>
+    <div class="del-opts">${everyone ? '<button class="btn danger" data-a="all">Delete for everyone</button>' : ''}
+    <button class="btn danger" data-a="me">Delete for me</button><button class="btn" data-a="no">Cancel</button></div></div>`;
+  md.onclick = e => {
+    const a = e.target.closest('button')?.dataset.a; if (!a && e.target !== md) return;
+    md.remove(); endSelect();
+    if (a === 'all') deleteForEveryone(chatId, ids);
+    if (a === 'me') deleteForMe(chatId, ids);
+  };
+  document.body.appendChild(md);
 }
-async function deleteForEveryone(chatId, id, m) {
-  if (!confirm('Delete this message for everyone?')) return;
+// "Delete for me": gone from your screen right away, with 5 seconds to Undo (like WhatsApp), then saved for all your devices
+function deleteForMe(chatId, ids) {
+  const els = ids.flatMap(id => [...document.querySelectorAll(`[data-mid="${id}"]`)]);
+  els.forEach(el => el.classList.add('pending-hide'));
+  let undone = false;
+  toast(ids.length > 1 ? `${ids.length} messages deleted` : 'Message deleted', '', { ms: 5000, actions: [['Undo', 'small', () => { undone = true; els.forEach(el => el.classList.remove('pending-hide')); }]] });
+  setTimeout(async () => {
+    if (undone) return;
+    ids.forEach(id => { hiddenFor(chatId).add(id); removeMsg($('messages'), id); removeMsg($('callMsgs'), id); });
+    try { await setDoc(doc(db, 'chats', chatId, 'hidden', me.uid), { ids: arrayUnion(...ids) }, { merge: true }); }
+    catch (e) { toast("Couldn't delete that", e.message); }
+  }, 5000);
+}
+async function deleteForEveryone(chatId, ids) {
+  let failed = 0;
+  for (const id of ids) {
+    try { await updateDoc(doc(db, 'chats', chatId, 'messages', id), { deleted: true, deletedBy: me.uid, text: '', image: deleteField(), voice: deleteField(), transcript: deleteField() }); }
+    catch (e) { failed++; }
+  }
   try {
-    await updateDoc(doc(db, 'chats', chatId, 'messages', id), { deleted: true, text: '', image: deleteField(), voice: deleteField(), transcript: deleteField() });
     const last = await getDocs(query(collection(db, 'chats', chatId, 'messages'), orderBy('at', 'asc'), limitToLast(1)));
-    if (last.docs[0]?.id === id) await updateDoc(doc(db, 'chats', chatId), { lastMessage: 'This message was deleted', lastFrom: m.from, lastSys: false });
-  } catch (e) { toast("Couldn't delete that", e.code === 'permission-denied' ? 'You can only delete your own messages.' : e.message); }
+    if (ids.includes(last.docs[0]?.id)) await updateDoc(doc(db, 'chats', chatId), { lastMessage: 'This message was deleted', lastFrom: last.docs[0].data().from, lastSys: false });
+  } catch (e) {}
+  if (failed) toast("Couldn't delete for everyone", 'Messages can only be deleted for everyone within 2 days of sending.');
 }
+// Select several messages (WhatsApp's long-press, then tap more)
+let selecting = null;
+function startSelect(firstId) {
+  endSelect(); selecting = { chat: activeChat, ids: new Set() };
+  $('messages').classList.add('selecting');
+  const bar = document.createElement('div'); bar.id = 'selBar';
+  bar.innerHTML = `<button class="icon-btn" id="selX" title="Cancel">${icon('x')}</button><span class="n" id="selN"></span><button class="icon-btn" id="selDel" title="Delete" style="color:var(--red)">${icon('trash')}</button>`;
+  $('composer').classList.add('hidden'); $('composer').after(bar);
+  $('selX').onclick = endSelect; $('selDel').onclick = () => askDelete(selecting.chat, [...selecting.ids]);
+  toggleSel(firstId);
+}
+function toggleSel(id) {
+  if (!selecting) return;
+  selecting.ids.has(id) ? selecting.ids.delete(id) : selecting.ids.add(id);
+  document.querySelectorAll('#messages [data-mid]').forEach(el => el.classList.toggle('selected', selecting.ids.has(el.dataset.mid)));
+  $('selN').textContent = `${selecting.ids.size} selected`; $('selDel').disabled = !selecting.ids.size;
+}
+function endSelect() {
+  if (!selecting) return; selecting = null;
+  $('messages').classList.remove('selecting'); $('selBar')?.remove(); $('composer').classList.remove('hidden');
+  document.querySelectorAll('#messages .selected').forEach(el => el.classList.remove('selected'));
+}
+$('messages').addEventListener('click', e => {
+  if (!selecting) return;
+  if (selecting.chat !== activeChat) return endSelect();
+  const b = e.target.closest('[data-mid]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation(); toggleSel(b.dataset.mid);
+}, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') endSelect(); });
 function markDeleted(box, id, m) {   // someone deleted a message for everyone: swap it for the placeholder live
   const els = [...box.querySelectorAll(`[data-mid="${id}"]`)]; if (!els.length) return;
   els.slice(1).forEach(el => el.remove());
@@ -2067,30 +2156,62 @@ function unwatchWall() { wallUnsub?.(); wallUnsub = null; chatWall = null; wallC
 $('wallBtn').onclick = () => { if (!activeChat) return; amPlus() ? openBgEditor('chat') : openPlus('bg'); };
 let bgDraft = null;
 const BG_SLIDERS = { bgBright: 'brightness', bgBlur: 'blur', bgOpacity: 'opacity', bgX: 'posX', bgY: 'posY' };
-function openBgEditor(mode = 'me') {
+
+// Snapchat-style "For us" wallpapers: small built-in pictures (SVG), nothing to download
+const svgUrl = svg => 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+const grad = (a, b, extra = '') => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/>${extra}</svg>`);
+const dots = (c, n = 60) => { let o = ''; for (let i = 0; i < n; i++) o += `<circle cx="${(i * 137) % 900}" cy="${(i * 263) % 1400}" r="${6 + (i * 7) % 14}" fill="${c}" opacity=".35"/>`; return o; };
+const waves = c => [0, 1, 2, 3, 4, 5].map(i => `<path d="M0 ${300 + i * 200} Q 225 ${220 + i * 200} 450 ${300 + i * 200} T 900 ${300 + i * 200}" stroke="${c}" stroke-width="28" fill="none" opacity=".28"/>`).join('');
+const stars = c => { let o = ''; for (let i = 0; i < 70; i++) o += `<circle cx="${(i * 191) % 900}" cy="${(i * 311) % 1400}" r="${1.5 + (i % 4)}" fill="${c}" opacity="${.4 + (i % 5) / 10}"/>`; return o; };
+const hearts = c => { let o = ''; for (let i = 0; i < 18; i++) { const x = (i * 211) % 820 + 40, y = (i * 337) % 1300 + 50; o += `<path transform="translate(${x} ${y}) scale(${1.2 + (i % 3) * .5})" d="M0 8C-12-8-28 4-14 18L0 30L14 18C28 4 12-8 0 8Z" fill="${c}" opacity=".35"/>`; } return o; };
+const WALL_PRESETS = [
+  ['Sunset', grad('#ff9a8b', '#ff6a88', waves('#fff'))],
+  ['Ocean', grad('#43cbff', '#9708cc', waves('#fff'))],
+  ['Mint', grad('#d4fc79', '#96e6a1', dots('#ffffff'))],
+  ['Bubblegum', grad('#fbc2eb', '#a6c1ee', hearts('#ffffff'))],
+  ['Night sky', grad('#0f2027', '#2c5364', stars('#ffffff'))],
+  ['Peach', grad('#ffecd2', '#fcb69f', dots('#ff8a65'))],
+  ['Lavender', grad('#e0c3fc', '#8ec5fc', stars('#ffffff'))],
+  ['Midnight', grad('#232526', '#414345', dots('#8e8e93', 40))],
+  ['Lemon', grad('#fff1a8', '#ffd36e', waves('#ffffff'))]
+];
+function paintWallGrid() {
+  const g = $('wallGrid'); g.querySelectorAll('.preset').forEach(b => b.remove());
+  WALL_PRESETS.forEach(([name, url]) => {
+    const b = document.createElement('button'); b.className = 'preset' + (bgDraft?.image === url ? ' on' : ''); b.title = name;
+    b.style.backgroundImage = `url("${url}")`;
+    b.onclick = () => { bgDraft.image = url; paintBgDraft(); paintWallGrid(); };
+    g.appendChild(b);
+  });
+}
+$('bgBlurOn').onchange = () => { bgDraft.blur = $('bgBlurOn').checked ? 8 : 0; $('bgBlur').value = bgDraft.blur; paintBgDraft(); };
+function openBgEditor(mode = 'me', presetImage = null) {
   bgMode = mode;
   const src = mode === 'chat' ? chatWall : myPrefs.bg;
   bgDraft = { ...BG_DEF, ...(src ? { image: src.image, brightness: src.brightness, blur: src.blur, opacity: src.opacity, posX: src.posX, posY: src.posY } : {}) };
   $('bgTitle').textContent = mode === 'chat' ? `Wallpaper for ${chatTitle(chats[activeChat] || {})}` : 'Default chat background';
   $('bgNote').textContent = mode === 'chat' ? 'Everyone in this chat will see this wallpaper.' : 'Only you see this, in chats that don\'t have their own wallpaper.';
+  if (presetImage) bgDraft.image = presetImage;
+  $('bgSave').textContent = mode === 'chat' ? 'Confirm' : 'Save';
   for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k];
-  paintBgDraft(); $('settingsModal').classList.add('hidden'); $('bgModal').classList.remove('hidden');
+  paintBgDraft(); paintWallGrid(); $('settingsModal').classList.add('hidden'); $('bgModal').classList.remove('hidden');
 }
 function paintBgDraft() {
   paintBgEl($('bgPrevImg'), bgDraft);
   $('bgPrevImg').classList.toggle('hidden', !bgDraft.image); $('bgEmpty').classList.toggle('hidden', !!bgDraft.image);
   for (const [id, k] of Object.entries(BG_SLIDERS)) $(id + 'V').textContent = k === 'blur' ? bgDraft[k] + 'px' : bgDraft[k] + '%';
+  $('bgBlurOn').checked = bgDraft.blur > 0;
 }
 for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).oninput = () => { bgDraft[k] = +$(id).value; paintBgDraft(); };
 $('bgPick').onclick = () => $('bgFile').click();
 $('bgFile').onchange = async () => {
   const f = $('bgFile').files[0]; $('bgFile').value = ''; if (!f) return;
   if (!f.type.startsWith('image/')) return toast('That file isn\'t a photo');
-  try { bgDraft.image = await compressImage(f, 1600, 600000); paintBgDraft(); } catch (e) { toast("Couldn't read that photo"); }
+  try { bgDraft.image = await compressImage(f, 1600, 600000); paintBgDraft(); paintWallGrid(); } catch (e) { toast("Couldn't read that photo"); }
 };
 $('bgCancel').onclick = () => $('bgModal').classList.add('hidden');
 $('bgSave').onclick = async () => {
-  if (!bgDraft.image) return toast('Pick a photo first');
+  if (!bgDraft.image) return toast('Pick a wallpaper first');
   $('bgSave').disabled = true;
   try {
     if (bgMode === 'chat') {
@@ -2106,7 +2227,7 @@ $('bgReset').onclick = async () => {
   try {
     if (bgMode === 'chat') { const cid = activeChat; await deleteDoc(doc(db, 'chats', cid, 'meta', 'wallpaper')); chatNote(cid, `${firstName(me.uid)} removed the chat wallpaper`); }
     else await setDoc(doc(db, 'prefs', me.uid), { bg: deleteField() }, { merge: true });
-    bgDraft = { ...BG_DEF }; for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k]; paintBgDraft(); toast('Background reset to default'); }
+    bgDraft = { ...BG_DEF }; for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k]; paintBgDraft(); paintWallGrid(); toast(bgMode === 'chat' ? 'Wallpaper removed' : 'Background reset to default'); }
   catch (e) { toast("Couldn't reset", e.message); }
 };
 

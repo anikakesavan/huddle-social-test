@@ -1899,7 +1899,7 @@ function startCallChat() {
    The database rules check the same things, so editing this page can't unlock anything.
    ===================================================================== */
 const PLUS_PRICE = '$0.99';
-// URL of the Huddle+ payments Worker (Stripe). Empty until Stripe is set up, so nobody can be charged by mistake.
+// URL of the Huddle+ payments Worker (PayPal). Empty until PayPal is set up, so nobody can be charged by mistake.
 const PLUS_API = '';
 let compUids = [], plusDocs = {}, myPrefs = {}, pendingActivation = false;
 const plusWatched = new Set();
@@ -1933,22 +1933,23 @@ async function initPlus() {
 function plusStatus() {
   if (compUids.includes(me?.uid)) return { on: true, title: 'Huddle+ is on', text: 'Complimentary. Free forever, no payment needed.' };
   const d = plusDocs[me?.uid], until = ms(d?.until), renews = ms(d?.renewsAt) || until;
-  const paid = d?.source === 'stripe';
+  const paid = d?.source === 'paypal' || d?.source === 'stripe';
+  const active = !d?.cancelAtPeriodEnd && d?.status !== 'cancelled' && d?.status !== 'expired';
   if (until > Date.now()) {
-    const text = d.status === 'past_due' ? `Your last payment didn't go through. Update your card before ${fmtDate(until)}.`
+    const text = (d.status === 'past_due' || d.status === 'suspended') ? `Your last PayPal payment didn't go through. Fix it in PayPal before ${fmtDate(until)}.`
       : d.cancelAtPeriodEnd ? `Canceled. You keep it until ${fmtDate(renews)}.` : `Renews ${fmtDate(renews)} for ${PLUS_PRICE}.`;
-    return { on: true, title: 'Huddle+ is on', text, manage: paid };
+    return { on: true, title: 'Huddle+ is on', text, manage: paid && active };
   }
-  if (d && until) return { on: false, title: 'Huddle+ ended', text: `It ended ${fmtDate(until)}.`, manage: paid };
+  if (d && until) return { on: false, title: 'Huddle+ ended', text: `It ended ${fmtDate(until)}.` };
   return { on: false };
 }
 
-/* ---------- payments (Stripe, through our Worker) ---------- */
-async function plusApi(path) {
+/* ---------- payments (PayPal, through our Worker) ---------- */
+async function plusApi(path, extra = {}) {
   if (!PLUS_API) throw new Error("Payments aren't set up yet, so you can't be charged. Ask Anika.");
   const u = auth.currentUser;
   if (!u || u.isAnonymous) throw new Error('Sign in with Google or email to subscribe. Guest accounts disappear when you close the tab.');
-  const r = await fetch(PLUS_API.replace(/\/$/, '') + path, { method: 'POST', headers: { Authorization: 'Bearer ' + await u.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ returnUrl: location.origin + location.pathname }) });
+  const r = await fetch(PLUS_API.replace(/\/$/, '') + path, { method: 'POST', headers: { Authorization: 'Bearer ' + await u.getIdToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ returnUrl: location.origin + location.pathname, ...extra }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `The payment server answered ${r.status}`);
   return j;
@@ -1959,14 +1960,20 @@ async function subscribe(btn) {
   catch (e) { toast("Couldn't open checkout", e.message); btn.disabled = false; }
 }
 async function manageSub(btn) {
+  if (!confirm("Cancel Huddle+? You won't be charged again, and you keep it until the month you paid for ends.")) return;
   btn.disabled = true;
-  try { const j = await plusApi('/portal'); location.href = j.url; }
-  catch (e) { toast("Couldn't open billing", e.message); btn.disabled = false; }
+  try { const j = await plusApi('/cancel'); toast('Huddle+ canceled', `You keep it until ${fmtDate(Date.parse(j.until))}. No more charges.`); }
+  catch (e) { toast("Couldn't cancel", e.message + ' You can also cancel in PayPal under Settings, then Automatic payments.'); }
+  btn.disabled = false;
 }
 function handlePlusReturn() {
   const u = new URL(location.href), q = u.searchParams.get('plus'); if (!q) return;
   u.searchParams.delete('plus'); history.replaceState(null, '', u);
-  if (q === 'success') { pendingActivation = !amPlus(); toast('Payment submitted', 'Huddle+ turns on as soon as Stripe confirms the payment, usually within seconds.'); }
+  const subId = u.searchParams.get('subscription_id'); ['subscription_id', 'ba_token', 'token'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u);
+  if (q === 'success') {
+    pendingActivation = !amPlus(); toast('Payment submitted', 'Huddle+ turns on as soon as PayPal confirms it, usually within seconds.');
+    if (subId) plusApi('/sync', { subscriptionId: subId }).catch(e => toast("Couldn't check with PayPal yet", e.message + ' It should still turn on in a minute.'));
+  }
   if (q === 'cancel') toast('Checkout canceled', "You weren't charged.");
 }
 
@@ -1988,7 +1995,7 @@ function paintSettings() {
   const t = localStorage.getItem('theme') || 'auto';
   $('themeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
   $('plusCard').innerHTML = st.on
-    ? `<div class="pc-title"><span class="plus-word">Huddle+</span><span class="pc-on">On</span></div><div class="pc-text">${esc(st.text)}</div>${st.manage ? '<button class="btn small" id="pcManage">Manage or cancel</button>' : ''}`
+    ? `<div class="pc-title"><span class="plus-word">Huddle+</span><span class="pc-on">On</span></div><div class="pc-text">${esc(st.text)}</div>${st.manage ? '<button class="btn small" id="pcManage">Cancel subscription</button>' : ''}`
     : `<div class="pc-title"><span class="plus-word">Huddle+</span></div><div class="pc-text">${st.text ? esc(st.text) + ' ' : ''}Backgrounds, chat pets, a custom shortcut and a gold badge for ${PLUS_PRICE}/month.</div><div style="display:flex;gap:8px">${st.manage ? '<button class="btn small" id="pcManage">Billing</button>' : ''}<button class="btn small gold" id="pcGet">See Huddle+</button></div>`;
   $('pcManage') && ($('pcManage').onclick = e => manageSub(e.currentTarget));
   $('pcGet') && ($('pcGet').onclick = () => openPlus());
@@ -2026,9 +2033,9 @@ function paintPlusPage() {
   if (!me) return;
   const st = plusStatus(), u = users[me.uid] || {};
   $('ppCta').innerHTML = st.on
-    ? `<div class="pp-on">${icon('check')} ${esc(st.text)}</div>${st.manage ? '<button class="btn pp-btn ghost" id="ppManage">Manage or cancel subscription</button>' : ''}`
+    ? `<div class="pp-on">${icon('check')} ${esc(st.text)}</div>${st.manage ? '<button class="btn pp-btn ghost" id="ppManage">Cancel subscription</button>' : ''}`
     : `<button class="btn pp-btn" id="ppBuy">Get Huddle+ · ${PLUS_PRICE}/month</button>
-       <div class="pp-fine">${PLUS_API ? 'Billed monthly through Stripe. Cancel anytime from Settings.' : "Payments aren't set up yet, so nobody can be charged."}</div>`;
+       <div class="pp-fine">${PLUS_API ? 'Paid monthly with PayPal (PayPal balance, bank or card). Cancel anytime from Settings.' : "Payments aren't set up yet, so nobody can be charged."}</div>`;
   $('ppBuy') && ($('ppBuy').onclick = e => subscribe(e.currentTarget));
   $('ppManage') && ($('ppManage').onclick = e => manageSub(e.currentTarget));
   $('ppBadgeName').innerHTML = esc((u.name || 'You').split(' ')[0]) + '<span class="plus-badge">H+</span>';

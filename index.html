@@ -1557,7 +1557,7 @@ function closeCamera() { stopCam(); camBlob = null; $('camModal').classList.add(
 $('camShutter').onclick = () => {
   const v = $('camVideo'); if (!v.videoWidth) return;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
-  const g = c.getContext('2d'); if (camFacing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
+  const g = c.getContext('2d');   // preview is mirrored, the saved photo isn't (like WhatsApp)
   g.drawImage(v, 0, 0);
   c.toBlob(b => {
     camBlob = b; $('camShot').src = URL.createObjectURL(b);

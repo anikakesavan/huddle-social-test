@@ -1475,7 +1475,17 @@ async function sendMessage(chatId, text, extra = {}) {
   await addDoc(collection(db, 'chats', chatId, 'messages'), { from: me.uid, text, sys, at: serverTimestamp(), ...media, ...(replyTo ? { replyTo } : {}) });
   await updateDoc(doc(db, 'chats', chatId), { lastMessage: extra.image ? 'Photo' : extra.sticker ? 'Sticker' : extra.voice ? 'Voice message' : text, lastFrom: me.uid, lastSys: sys, updatedAt: serverTimestamp() });
 }
-$('composer').onsubmit = e => { e.preventDefault(); const t = $('msgIn').value.trim(); if (!t || !activeChat) return; $('msgIn').value = ''; sendMessage(activeChat, t); };
+// text faces turn into emoji when you finish typing them (space) or hit send, like phone keyboards
+const EMOJI_SHORTCUTS = { ':)': '🙂', ':-)': '🙂', ':(': '🙁', ':-(': '🙁', ":'(": '😢', ':D': '😄', ';)': '😉', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', ':/': '😕', ':|': '😐', ':*': '😘', 'B)': '😎', 'XD': '😆', 'xD': '😆', '<3': '❤️', '</3': '💔', ':3': '😺', '>:(': '😠' };
+// swaps the last word only when the whole word is a face, so links like http://x stay as typed
+const swapLastFace = t => t.replace(/(^|\s)(\S+)$/, (all, sp, w) => sp + (EMOJI_SHORTCUTS[w] || w));
+$('msgIn').addEventListener('input', e => {
+  if (e.data !== ' ') return;
+  const el = $('msgIn'), pos = el.selectionStart, head = el.value.slice(0, pos - 1), swapped = swapLastFace(head);
+  if (swapped === head) return;
+  el.value = swapped + el.value.slice(pos - 1); el.setSelectionRange(swapped.length + 1, swapped.length + 1);
+});
+$('composer').onsubmit = e => { e.preventDefault(); const t = swapLastFace($('msgIn').value.trim()); if (!t || !activeChat) return; $('msgIn').value = ''; sendMessage(activeChat, t); };
 
 /* ---------- photos & screenshots ---------- */
 // Images are shrunk in the browser and saved inside the message (Firestore allows ~1 MB per message).

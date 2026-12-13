@@ -101,11 +101,16 @@ svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .them .bubble{background:var(--bubble)}
 .bubble.img{padding:0;background:none!important;overflow:visible;border-radius:16px}
 .bubble{position:relative}
-.msg-del{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;background:var(--surface2);color:var(--muted);display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
-.msg-del:hover{color:var(--red)}.msg-del svg{width:15px;height:15px}
-.me .msg-del{right:calc(100% + 6px)}.them .msg-del{left:calc(100% + 6px)}
-.bubble:hover .msg-del{display:flex}
-@media (hover:none){.bubble:hover .msg-del{display:none}}
+.msg-more{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;display:none;align-items:center;justify-content:center;color:inherit;background:inherit;box-shadow:-6px 0 8px -2px rgba(0,0,0,.08)}
+.msg-more svg{width:14px;height:14px}
+.bubble:hover .msg-more{display:flex}
+@media (hover:none){.bubble:hover .msg-more{display:none}}
+.bubble.deleted{font-style:italic;color:var(--muted)!important;background:transparent!important;border:1px solid var(--line);display:flex;align-items:center;gap:6px}
+.bubble.deleted svg{width:14px;height:14px;flex:none}
+#msgMenu{position:fixed;z-index:70;min-width:200px;background:var(--glass2);backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:5px;animation:pop2 .14s ease-out}
+#msgMenu button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:9px;font-size:14px;text-align:left;color:var(--text)}
+#msgMenu button:hover{background:var(--hover)}#msgMenu button svg{width:17px;height:17px;flex:none}
+#msgMenu button.danger{color:var(--red)}
 .bubble.img img{display:block;max-width:min(320px,70vw);max-height:360px;border-radius:16px;cursor:zoom-in;border:1px solid var(--line)}
 .stamp{font-size:11px;color:var(--faint);margin:2px 8px 0}
 .sys{align-self:center;font-size:12px;color:var(--muted);margin:10px 0;text-align:center}
@@ -471,6 +476,10 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
   <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
   <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M10 14l-6.5 6.5M14 10l6.5-6.5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6-.4.9-1.3 2.2-2.6 3.4M6.6 7.6C4.6 8.9 3.2 10.7 2.5 12c1 2 4.5 6 9.5 6 1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18.5" cy="12" r="1.6" fill="currentColor"/></symbol>
   <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0M3 8.5a9 9 0 0 1 2.5-4.5M21 8.5A9 9 0 0 0 18.5 4"/></symbol>
@@ -570,7 +579,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
       <div class="panel-head"><span>Details</span><button class="icon-btn" id="closePanel"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div class="panel-hero"><div class="av lg" id="panelAv"></div><div class="n" id="panelName"></div><div class="handle" id="panelSub"></div></div>
       <div class="status-line" id="panelStatus" style="text-align:center;padding:0 16px 6px"></div>
-      <div class="panel-actions"><button class="btn danger small hidden" id="unfriendBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-user-minus"/></svg>Unfriend</button><button class="btn danger small hidden" id="deleteChatBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-trash"/></svg>Delete chat</button><button class="btn small" id="shareBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-link"/></svg>Copy invite link</button></div>
+      <div class="panel-actions"><button class="btn danger small hidden" id="unfriendBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-user-minus"/></svg>Unfriend</button><button class="btn danger small hidden" id="deleteChatBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-trash"/></svg>Delete chat</button><button class="btn small" id="wallBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-image"/></svg>Wallpaper<span id="wallLock"></span></button><button class="btn small" id="shareBtn"><svg class="i" style="width:16px;height:16px"><use href="#i-link"/></svg>Copy invite link</button></div>
       <div class="section" id="membersTitle" style="padding-left:16px">Members</div>
       <div class="list" id="memberList" style="padding-top:0"></div>
       <div id="addMember" style="padding:12px 16px;border-top:1px solid var(--line)">
@@ -668,7 +677,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
     <div class="set-label">Huddle+</div>
     <div class="set-sec">
       <div class="plus-card" id="plusCard"></div>
-      <button class="set-row" id="setBg"><span class="set-ic"><svg class="i"><use href="#i-image"/></svg></span><span class="grow">Chat background</span><span id="setBgLock"></span><span class="chev">›</span></button>
+      <button class="set-row" id="setBg"><span class="set-ic"><svg class="i"><use href="#i-image"/></svg></span><span class="grow">Default chat background</span><span id="setBgLock"></span><span class="chev">›</span></button>
       <button class="set-row" id="setShortcut"><span class="set-ic"><svg class="i"><use href="#i-globe"/></svg></span><span class="grow">Website shortcut</span><span id="setScLock"></span><span class="chev">›</span></button>
       <label class="set-row"><span class="set-ic"><svg class="i"><use href="#i-star"/></svg></span><span class="grow">Show my badge <span class="badge-prev" id="badgePreview"></span></span><span id="setBadgeLock"></span><input type="checkbox" class="switch" id="badgeToggle"></label>
     </div>
@@ -716,7 +725,8 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 
 <div id="bgModal" class="modal hidden">
   <div class="card wide">
-    <h2>Chat background</h2>
+    <h2 id="bgTitle">Chat background</h2>
+    <p class="sub" id="bgNote"></p>
     <div class="bg-prev"><div class="chat-bg" id="bgPrevImg"></div><div class="bg-empty" id="bgEmpty">No photo yet</div>
       <div class="bg-bubbles"><div class="pv-b them">this looks so good</div><div class="pv-b me">right?? new background</div></div></div>
     <button class="btn" id="bgPick"><svg class="i"><use href="#i-image"/></svg>Choose a photo</button><input type="file" id="bgFile" accept="image/*" class="hidden">
@@ -1134,20 +1144,21 @@ function openChat(id) {
   if (!chats[id]) return;
   activeChat = id; markRead(id); $('app').classList.add('inchat');
   $('noChat').classList.add('hidden'); $('chat').classList.remove('hidden');
-  renderHead(); renderList(); watchPet(id);
+  renderHead(); renderList(); watchPet(id); watchHidden(id); watchWall(id);
   unsubMsgs?.(); $('messages').innerHTML = ''; lastGroup = null;
   unsubMsgs = onSnapshot(query(collection(db, 'chats', id, 'messages'), orderBy('at', 'asc'), limitToLast(300)), snap => {
-    snap.docChanges().forEach(ch => { if (ch.type === 'added') addMsg(ch.doc.data(), $('messages'), id, ch.doc.id); if (ch.type === 'removed') removeMsg($('messages'), ch.doc.id); });
+    snap.docChanges().forEach(ch => { if (ch.type === 'added') addMsg(ch.doc.data(), $('messages'), id, ch.doc.id); if (ch.type === 'removed') removeMsg($('messages'), ch.doc.id); if (ch.type === 'modified' && ch.doc.data().deleted) markDeleted($('messages'), ch.doc.id, ch.doc.data()); });
     markRead(id);
   });
   if (matchMedia('(min-width:761px)').matches) $('msgIn').focus();
 }
-function closeChat() { activeChat = null; unsubMsgs?.(); unwatchPet(); $('chat').classList.add('hidden'); $('panel').classList.add('hidden'); $('noChat').classList.remove('hidden'); $('app').classList.remove('inchat'); renderList(); }
+function closeChat() { activeChat = null; unsubMsgs?.(); unwatchPet(); unwatchWall(); $('chat').classList.add('hidden'); $('panel').classList.add('hidden'); $('noChat').classList.remove('hidden'); $('app').classList.remove('inchat'); renderList(); }
 $('back').onclick = () => { $('app').classList.remove('inchat'); };
 $('chatInfo').onclick = () => { $('panel').classList.remove('hidden'); renderMembers(); };
 
 let lastGroup = null;
 function addMsg(m, box, chatId, id) {
+  if (id && hiddenFor(chatId).has(id)) return;   // you deleted it just for you
   const at = ms(m.at) || Date.now();
   if (m.sys) { const d = document.createElement('div'); d.className = 'sys'; d.textContent = m.text; d.dataset.mid = id || ''; box.appendChild(d); box._last = null; box.scrollTop = 1e9; return; }
   const mine = m.from === me.uid;
@@ -1159,7 +1170,8 @@ function addMsg(m, box, chatId, id) {
   }
   g._at = at;
   const b = document.createElement('div');
-  if (m.voice) { voiceBubble(b, m); g.appendChild(b); }
+  if (m.deleted) { paintDeleted(b, m); }
+  else if (m.voice) { voiceBubble(b, m); g.appendChild(b); }
   else if (m.image) {
     b.className = 'bubble img'; const img = new Image(); img.src = m.image; img.alt = 'Photo';
     img.onclick = () => { $('viewerImg').src = m.image; $('viewer').classList.remove('hidden'); };
@@ -1170,7 +1182,7 @@ function addMsg(m, box, chatId, id) {
   if (!b.isConnected) g.appendChild(b);
   if (id) {
     b.dataset.mid = id; b.nextElementSibling?.classList.contains('bubble') && !b.nextElementSibling.dataset.mid && (b.nextElementSibling.dataset.mid = id);
-    if (canDeleteMsg(m, chatId)) addDeleteControls(b, chatId, id);
+    addMsgMenu(b, chatId, id, m);
   }
   g.querySelector('.stamp')?.remove();
   const s = document.createElement('div'); s.className = 'stamp'; s.textContent = when(at); g.appendChild(s);
@@ -1188,26 +1200,67 @@ function chatNote(chatId, text, groupKey) {   // groupKey: the same thing again 
   sendMessage(chatId, text, { sys: true }).catch(() => {});
 }
 
-/* ---------- deleting messages and whole chats ---------- */
-// your own messages; in a group, the admin can remove anyone's; the app owner can remove any
+/* ---------- deleting messages (like WhatsApp) and whole chats ---------- */
+// "Delete for everyone": your own messages; in a group the admin can also do anyone's; the app owner can do any
 const canDeleteMsg = (m, chatId) => m.from === me.uid || me.uid === ownerUid || (chats[chatId]?.isGroup && chats[chatId]?.createdBy === me.uid);
-function addDeleteControls(b, chatId, id) {
-  const del = document.createElement('button'); del.className = 'msg-del'; del.title = 'Delete message'; del.innerHTML = icon('trash');
-  del.onclick = e => { e.stopPropagation(); askDeleteMsg(chatId, id); };
-  b.appendChild(del);
-  let t = null;   // phones: press and hold a message to delete it
-  b.addEventListener('touchstart', () => { t = setTimeout(() => { t = null; navigator.vibrate?.(15); askDeleteMsg(chatId, id); }, 550); }, { passive: true });
+function paintDeleted(b, m) {
+  b.className = 'bubble deleted';
+  b.innerHTML = icon('ban') + `<span>${m.from === me.uid ? 'You deleted this message' : 'This message was deleted'}</span>`;
+}
+function addMsgMenu(b, chatId, id, m) {
+  const more = document.createElement('button'); more.className = 'msg-more'; more.title = 'Message options'; more.innerHTML = icon('chev');
+  more.onclick = e => { e.stopPropagation(); const r = more.getBoundingClientRect(); openMsgMenu(r.left, r.bottom + 4, chatId, id, m); };
+  b.appendChild(more);
+  b.addEventListener('contextmenu', e => { e.preventDefault(); openMsgMenu(e.clientX, e.clientY, chatId, id, m); });
+  let t = null;   // phones: press and hold a message
+  b.addEventListener('touchstart', e => { const p = e.touches[0]; t = setTimeout(() => { t = null; navigator.vibrate?.(15); openMsgMenu(p.clientX, p.clientY, chatId, id, m); }, 500); }, { passive: true });
   ['touchend', 'touchmove', 'touchcancel'].forEach(ev => b.addEventListener(ev, () => { clearTimeout(t); t = null; }, { passive: true }));
 }
-async function askDeleteMsg(chatId, id) {
+function openMsgMenu(x, y, chatId, id, m) {
+  closeMsgMenu();
+  const menu = document.createElement('div'); menu.id = 'msgMenu';
+  const items = [];
+  if (!m.deleted && m.text) items.push(['copy', 'Copy', () => navigator.clipboard?.writeText(m.text).then(() => toast('Copied')).catch(() => {})]);
+  items.push(['eye-off', 'Delete for me', () => deleteForMe(chatId, id)]);
+  if (!m.deleted && canDeleteMsg(m, chatId)) items.push(['trash', 'Delete for everyone', () => deleteForEveryone(chatId, id, m), 'danger']);
+  menu.innerHTML = items.map(([ic, label, , cls], i) => `<button data-i="${i}" class="${cls || ''}">${icon(ic)}${label}</button>`).join('');
+  menu.onclick = e => { const btn = e.target.closest('button'); if (!btn) return; closeMsgMenu(); items[+btn.dataset.i][2](); };
+  document.body.appendChild(menu);
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - (x > innerWidth / 2 ? w : 0))) + 'px';
+  menu.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+}
+function closeMsgMenu() { document.getElementById('msgMenu')?.remove(); }
+addEventListener('pointerdown', e => { if (!e.target.closest('#msgMenu') && !e.target.closest('.msg-more')) closeMsgMenu(); });
+addEventListener('scroll', closeMsgMenu, true); addEventListener('keydown', e => { if (e.key === 'Escape') closeMsgMenu(); });
+
+// "Delete for me": hidden only for you, on every device (chats/{id}/hidden/{you})
+const hiddenSets = {}, hiddenUnsubs = {};
+const hiddenFor = chatId => hiddenSets[chatId] || (hiddenSets[chatId] = new Set());
+function watchHidden(chatId) {
+  if (hiddenUnsubs[chatId]) return;
+  hiddenUnsubs[chatId] = onSnapshot(doc(db, 'chats', chatId, 'hidden', me.uid), s => {
+    const set = hiddenFor(chatId); (s.data()?.ids || []).forEach(x => set.add(x));
+    set.forEach(x => { removeMsg($('messages'), x); removeMsg($('callMsgs'), x); });
+  }, () => {});
+}
+async function deleteForMe(chatId, id) {
+  hiddenFor(chatId).add(id); removeMsg($('messages'), id); removeMsg($('callMsgs'), id);
+  try { await setDoc(doc(db, 'chats', chatId, 'hidden', me.uid), { ids: arrayUnion(id) }, { merge: true }); }
+  catch (e) { toast("Couldn't delete that", e.message); }
+}
+async function deleteForEveryone(chatId, id, m) {
   if (!confirm('Delete this message for everyone?')) return;
   try {
-    await deleteDoc(doc(db, 'chats', chatId, 'messages', id));
-    // keep the chat list preview right if that was the newest message
+    await updateDoc(doc(db, 'chats', chatId, 'messages', id), { deleted: true, text: '', image: deleteField(), voice: deleteField(), transcript: deleteField() });
     const last = await getDocs(query(collection(db, 'chats', chatId, 'messages'), orderBy('at', 'asc'), limitToLast(1)));
-    const lm = last.docs[0]?.data();
-    await updateDoc(doc(db, 'chats', chatId), lm ? { lastMessage: lm.image ? 'Photo' : lm.voice ? 'Voice message' : lm.text, lastFrom: lm.from, lastSys: !!lm.sys } : { lastMessage: '', lastSys: false });
-  } catch (e) { toast("Couldn't delete that", e.message); }
+    if (last.docs[0]?.id === id) await updateDoc(doc(db, 'chats', chatId), { lastMessage: 'This message was deleted', lastFrom: m.from, lastSys: false });
+  } catch (e) { toast("Couldn't delete that", e.code === 'permission-denied' ? 'You can only delete your own messages.' : e.message); }
+}
+function markDeleted(box, id, m) {   // someone deleted a message for everyone: swap it for the placeholder live
+  const els = [...box.querySelectorAll(`[data-mid="${id}"]`)]; if (!els.length) return;
+  els.slice(1).forEach(el => el.remove());
+  const b = els[0]; paintDeleted(b, m); addMsgMenu(b, box === $('callMsgs') ? call?.chatId : activeChat, id, m);
 }
 function removeMsg(box, id) {
   box.querySelectorAll(`[data-mid="${id}"]`).forEach(el => {
@@ -1224,6 +1277,8 @@ async function deleteWholeChat(c, why) {
     const all = await getDocs(collection(db, 'chats', id, 'messages'));
     for (let i = 0; i < all.docs.length; i += 400) { const b = writeBatch(db); all.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
     await deleteDoc(doc(db, 'chats', id, 'pet', 'main')).catch(() => {});
+    await deleteDoc(doc(db, 'chats', id, 'meta', 'wallpaper')).catch(() => {});
+    await deleteDoc(doc(db, 'chats', id, 'hidden', me.uid)).catch(() => {});
     await deleteDoc(doc(db, 'chats', id));
     return true;
   } catch (e) { toast("Couldn't delete the chat", e.message); return false; }
@@ -1759,11 +1814,12 @@ addEventListener('click', e => { if (!e.target.closest('.more-wrap')) $('moreMen
 $('closeCallChat').onclick = () => setCallChat(false);
 $('callComposer').onsubmit = e => { e.preventDefault(); const t = $('callMsgIn').value.trim(); if (!t || !call) return; $('callMsgIn').value = ''; sendMessage(call.chatId, t); };
 function startCallChat() {
-  $('callMsgs').innerHTML = ''; $('callMsgs')._last = null; let first = true;
+  $('callMsgs').innerHTML = ''; $('callMsgs')._last = null; let first = true; watchHidden(call.chatId);
   setCallChat(innerWidth > 900);
   call.unsubs.push(onSnapshot(query(collection(db, 'chats', call.chatId, 'messages'), orderBy('at', 'asc'), limitToLast(150)), snap => {
     snap.docChanges().forEach(ch => {
       if (ch.type === 'removed') return removeMsg($('callMsgs'), ch.doc.id);
+      if (ch.type === 'modified') { if (ch.doc.data().deleted) markDeleted($('callMsgs'), ch.doc.id, ch.doc.data()); return; }
       if (ch.type !== 'added') return;
       const m = ch.doc.data(); addMsg(m, $('callMsgs'), call.chatId, ch.doc.id);
       if (!first && !chatOpen() && m.from !== me.uid && !m.sys) { unread++; ding(); setCallChat(false); }
@@ -1924,15 +1980,28 @@ function paintBgEl(el, bg) {
   el.style.filter = `brightness(${bg.brightness}%) blur(${bg.blur}px)`;
   el.style.opacity = bg.opacity / 100;
 }
+// a chat's own wallpaper (everyone in it sees it) wins; otherwise your personal default (Huddle+)
+let chatWall = null, wallUnsub = null, wallChat = null, bgMode = 'me';
 function applyBg() {
-  const bg = myPrefs.bg, show = !!(bg?.image && amPlus());
-  $('chatBg').classList.toggle('hidden', !show); $('chat').classList.toggle('has-bg', show);
-  if (show) paintBgEl($('chatBg'), { ...BG_DEF, ...bg });
+  const bg = chatWall?.image ? chatWall : (amPlus() && myPrefs.bg?.image ? myPrefs.bg : null);
+  $('chatBg').classList.toggle('hidden', !bg); $('chat').classList.toggle('has-bg', !!bg);
+  if (bg) paintBgEl($('chatBg'), { ...BG_DEF, ...bg });
+  if ($('wallLock')) $('wallLock').innerHTML = lockTag();
 }
+function watchWall(chatId) {
+  wallUnsub?.(); chatWall = null; wallChat = chatId; applyBg();
+  wallUnsub = onSnapshot(doc(db, 'chats', chatId, 'meta', 'wallpaper'), s => { if (wallChat !== chatId) return; chatWall = s.exists() ? s.data() : null; applyBg(); }, () => {});
+}
+function unwatchWall() { wallUnsub?.(); wallUnsub = null; chatWall = null; wallChat = null; applyBg(); }
+$('wallBtn').onclick = () => { if (!activeChat) return; amPlus() ? openBgEditor('chat') : openPlus('bg'); };
 let bgDraft = null;
 const BG_SLIDERS = { bgBright: 'brightness', bgBlur: 'blur', bgOpacity: 'opacity', bgX: 'posX', bgY: 'posY' };
-function openBgEditor() {
-  bgDraft = { ...BG_DEF, ...(myPrefs.bg || {}) };
+function openBgEditor(mode = 'me') {
+  bgMode = mode;
+  const src = mode === 'chat' ? chatWall : myPrefs.bg;
+  bgDraft = { ...BG_DEF, ...(src ? { image: src.image, brightness: src.brightness, blur: src.blur, opacity: src.opacity, posX: src.posX, posY: src.posY } : {}) };
+  $('bgTitle').textContent = mode === 'chat' ? `Wallpaper for ${chatTitle(chats[activeChat] || {})}` : 'Default chat background';
+  $('bgNote').textContent = mode === 'chat' ? 'Everyone in this chat will see this wallpaper.' : 'Only you see this, in chats that don\'t have their own wallpaper.';
   for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k];
   paintBgDraft(); $('settingsModal').classList.add('hidden'); $('bgModal').classList.remove('hidden');
 }
@@ -1952,12 +2021,21 @@ $('bgCancel').onclick = () => $('bgModal').classList.add('hidden');
 $('bgSave').onclick = async () => {
   if (!bgDraft.image) return toast('Pick a photo first');
   $('bgSave').disabled = true;
-  try { await setDoc(doc(db, 'prefs', me.uid), { bg: bgDraft }, { merge: true }); $('bgModal').classList.add('hidden'); toast('Background saved'); }
-  catch (e) { toast("Couldn't save background", e.code === 'permission-denied' ? 'Backgrounds are a Huddle+ feature.' : e.message); }
+  try {
+    if (bgMode === 'chat') {
+      const cid = activeChat;
+      await setDoc(doc(db, 'chats', cid, 'meta', 'wallpaper'), { ...bgDraft, setBy: me.uid, setAt: serverTimestamp() });
+      chatNote(cid, `${firstName(me.uid)} changed the chat wallpaper`, `wall:${cid}`);
+    } else { await setDoc(doc(db, 'prefs', me.uid), { bg: bgDraft }, { merge: true }); toast('Background saved'); }
+    $('bgModal').classList.add('hidden');
+  } catch (e) { toast("Couldn't save the wallpaper", e.code === 'permission-denied' ? 'Wallpapers are a Huddle+ feature.' : e.message); }
   $('bgSave').disabled = false;
 };
 $('bgReset').onclick = async () => {
-  try { await setDoc(doc(db, 'prefs', me.uid), { bg: deleteField() }, { merge: true }); bgDraft = { ...BG_DEF }; for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k]; paintBgDraft(); toast('Background reset to default'); }
+  try {
+    if (bgMode === 'chat') { const cid = activeChat; await deleteDoc(doc(db, 'chats', cid, 'meta', 'wallpaper')); chatNote(cid, `${firstName(me.uid)} removed the chat wallpaper`); }
+    else await setDoc(doc(db, 'prefs', me.uid), { bg: deleteField() }, { merge: true });
+    bgDraft = { ...BG_DEF }; for (const [id, k] of Object.entries(BG_SLIDERS)) $(id).value = bgDraft[k]; paintBgDraft(); toast('Background reset to default'); }
   catch (e) { toast("Couldn't reset", e.message); }
 };
 

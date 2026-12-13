@@ -1759,12 +1759,6 @@ $('pSave').onclick = async () => {
     await setDoc(doc(db, 'users', me.uid), { name, username: uname, status, photo: pPhoto || '', color: pColor || '' }, { merge: true });
     if (me.displayName !== name) updateProfile(me, { displayName: name }).catch(() => {});
     $('profileModal').classList.add('hidden');
-    const changed = [(pPhoto || '') !== (u.photo || '') && 'profile photo', name !== u.name && 'name', uname !== u.username && 'username', status !== (u.status || '') && 'status'].filter(Boolean);
-    if (changed.length) {
-      const what = changed.length === 1 ? changed[0] : changed.slice(0, -1).join(', ') + ' and ' + changed.at(-1);
-      const extra = changed.length === 1 && changed[0] === 'name' ? ` to ${name}` : changed.length === 1 && changed[0] === 'username' ? ` to @${uname}` : '';
-      Object.keys(chats).forEach(cid => sendMessage(cid, `${name.split(' ')[0]} changed their ${what}${extra}`, { sys: true }).catch(() => {}));
-    }
   } catch (e) { $('pErr').textContent = e.message === 'taken' ? `@${uname} is taken.` : e.code === 'resource-exhausted' ? "Huddle hit its free daily limit. It resets at midnight Pacific time, so try again then." : 'Could not save, try again.'; }
   $('pSave').disabled = false;
 };

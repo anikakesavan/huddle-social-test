@@ -303,7 +303,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 .pp-btn.ghost{background:var(--surface2);color:var(--text);box-shadow:none}
 .pp-fine{font-size:12px;color:var(--muted)}
 .pp-on{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--live-fg)}.pp-on svg{width:18px;height:18px}
-.pp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:40px}
+.pp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:40px}
 .pf{background:var(--surface);border-radius:20px;padding:14px 14px 18px;box-shadow:var(--shadow);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;transition:transform .2s,box-shadow .2s,border-color .3s;animation:ppIn .4s ease-out both}
 .pf:nth-child(2){animation-delay:.06s}.pf:nth-child(3){animation-delay:.12s}.pf:nth-child(4){animation-delay:.18s}
 .pf:hover{transform:translateY(-3px)}.pf.flash{border-color:var(--gold1);box-shadow:0 0 0 4px color-mix(in srgb,var(--gold1) 30%,transparent)}
@@ -375,7 +375,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 #petOwnerActs{display:flex;gap:6px;justify-content:center}
 .pet-prev{width:120px;height:120px;align-self:center}
 /* listen together */
-#listenPanel{position:absolute;top:62px;right:20px;z-index:6;width:300px;background:rgba(28,28,30,.92);backdrop-filter:blur(20px);border-radius:18px;padding:14px;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);animation:pop2 .16s ease-out}
+#listenPanel{position:absolute;top:62px;left:20px;z-index:6;width:300px;background:rgba(28,28,30,.92);backdrop-filter:blur(20px);border-radius:18px;padding:14px;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);animation:pop2 .16s ease-out}
 #lpClose{position:absolute;top:8px;right:8px;color:#a1a1a6;width:28px;height:28px}
 .lp-empty{display:flex;flex-direction:column;gap:8px;padding-right:20px}
 .lp-title{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -854,6 +854,7 @@ document.querySelectorAll('.themeBtn').forEach(b => b.onclick = () => setTheme(d
 // follow the device setting live, unless the person picked one themselves
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { if (!localStorage.getItem('theme')) setTheme(e.matches ? 'dark' : 'light', false); });
 paintThemeBtns();
+document.querySelectorAll('.cbtn[data-tip]').forEach(b => b.setAttribute('aria-label', b.dataset.tip));
 
 /* ---------- sounds (made in the browser, no files) ---------- */
 let actx;
@@ -1707,12 +1708,13 @@ async function initPlus() {
 function plusStatus() {
   if (compUids.includes(me?.uid)) return { on: true, title: 'Huddle+ is on', text: 'Complimentary. Free forever, no payment needed.' };
   const d = plusDocs[me?.uid], until = ms(d?.until), renews = ms(d?.renewsAt) || until;
+  const paid = d?.source === 'stripe';
   if (until > Date.now()) {
     const text = d.status === 'past_due' ? `Your last payment didn't go through. Update your card before ${fmtDate(until)}.`
       : d.cancelAtPeriodEnd ? `Canceled. You keep it until ${fmtDate(renews)}.` : `Renews ${fmtDate(renews)} for ${PLUS_PRICE}.`;
-    return { on: true, title: 'Huddle+ is on', text, manage: true };
+    return { on: true, title: 'Huddle+ is on', text, manage: paid };
   }
-  if (d && until) return { on: false, title: 'Huddle+ ended', text: `It ended ${fmtDate(until)}.`, manage: true };
+  if (d && until) return { on: false, title: 'Huddle+ ended', text: `It ended ${fmtDate(until)}.`, manage: paid };
   return { on: false };
 }
 
@@ -2276,7 +2278,7 @@ function voiceBubble(b, m) {
   };
 }
 
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const speechRec = () => window.SpeechRecognition || window.webkitSpeechRecognition;   // looked up when you tap record
 const REC_MAX_S = 180;
 let rec = null;   // {recorder, chunks, stream, startedAt, timer, sr, finalText, interim, chatId, txStatus}
 async function startRecording() {
@@ -2287,6 +2289,7 @@ async function startRecording() {
   catch (e) { return toast('Microphone blocked', 'Allow mic access to record a voice message.'); }
   const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
   const recorder = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 });
+  const SpeechRec = speechRec();
   rec = { recorder, chunks: [], stream, startedAt: Date.now(), finalText: '', interim: '', chatId: activeChat, txStatus: SpeechRec ? 'ok' : 'unsupported' };
   recorder.ondataavailable = e => { if (e.data.size) rec?.chunks.push(e.data); };
   recorder.start(250);

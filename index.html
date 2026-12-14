@@ -2892,10 +2892,10 @@ function paintPet() {
   if (now.dead) $('petGoneText').textContent = `${pet.name} got too sick and passed away at level ${now.level}. Pets need food, baths and love, so check on the next one often.`;
   $('petMed').classList.toggle('hidden', !now.sick || now.dead || !MEDICINE_CURES.includes(now.sick));
   $('petVet').classList.toggle('hidden', !now.sick || now.dead); $('petVet').disabled = (pet.xp || 0) < VET_XP;
-  $('petScoop').classList.toggle('hidden', !pet.poop || now.dead); $('petFetch').disabled = now.sleeping || tired;
+  $('petScoop').classList.toggle('hidden', !pet.poop || now.dead);
   const tired = now.energy < 10;
   for (const k of ['food', 'fun', 'love', 'clean', 'energy', 'health']) { $('pb-' + k).style.width = now[k] + '%'; $('pb-' + k).classList.toggle('low', now[k] < 25); }
-  $('petPlay').disabled = now.sleeping || tired; $('petTrick').disabled = now.sleeping || tired; $('petBath').disabled = now.sleeping;
+  $('petPlay').disabled = now.sleeping || tired; $('petFetch').disabled = now.sleeping || tired; $('petTrick').disabled = now.sleeping || tired; $('petBath').disabled = now.sleeping;
   $('petNap').textContent = now.sleeping ? 'Wake up' : 'Nap';
   const by = pet.actBy ? (pet.actBy === me.uid ? 'You' : (users[pet.actBy]?.name || 'Someone').split(' ')[0]) : '';
   const P = pet.name, line = { vet: `took ${P} to the vet`, scoop: `cleaned up after ${P}`, fetch: `played fetch with ${P}`, medicine: `gave ${P} medicine`, feed: `fed ${P}`, play: `played with ${P}`, pet: `petted ${P}`, adopt: `adopted ${P}`, bath: `gave ${P} a bath`, nap: `put ${P} down for a nap`, wake: `woke ${P} up`, trick: `asked for a trick and ${P} ${TRICKS[pet.trick] || 'did a trick'}` }[pet.act];

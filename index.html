@@ -2860,7 +2860,7 @@ function watchPet(chatId) {
       toast(`${pet.name} reached level ${lvl}!`, what ? `${pet.name} ${what}. Check the map 🗺️` : 'Keep caring for them together.');
     }
     lastActN = pet?.actN ?? null; lastLevel = lvl;
-    paintPet(); paintPlusUI();
+    paintPet(); paintPlusUI(); if (!$('petMapModal').classList.contains('hidden')) paintMap();
     if (pet && !had) { requestAnimationFrame(placePet); setTimeout(() => petSay(moodLine()), 900); }
   }, () => {});
 }
@@ -2891,7 +2891,7 @@ function paintPet() {
   $('petGone').classList.toggle('hidden', !now.dead); $('petCard').querySelectorAll('.pacts,.pbars,.pet-hint').forEach(el => el.classList.toggle('hidden', now.dead));
   if (now.dead) $('petGoneText').textContent = `${pet.name} got too sick and passed away at level ${now.level}. Pets need food, baths and love, so check on the next one often.`;
   $('petMed').classList.toggle('hidden', !now.sick || now.dead || !MEDICINE_CURES.includes(now.sick));
-  $('petVet').classList.toggle('hidden', !now.sick || now.dead); $('petVet').disabled = (pet.xp || 0) < VET_XP;
+  $('petVet').classList.toggle('hidden', !now.sick || now.dead); $('petVet').disabled = (pet.xp || 0) - VET_XP < lvXp(now.level); $('petVet').title = $('petVet').disabled ? `Earn ${VET_XP} XP this level first` : '';
   $('petScoop').classList.toggle('hidden', !pet.poop || now.dead);
   const tired = now.energy < 10;
   for (const k of ['food', 'fun', 'love', 'clean', 'energy', 'health']) { $('pb-' + k).style.width = now[k] + '%'; $('pb-' + k).classList.toggle('low', now[k] < 25); }
@@ -2910,7 +2910,7 @@ async function petAct(kind, caught = 0) {
   if (now.sleeping && !['pet', 'wake', 'medicine', 'vet', 'scoop'].includes(kind)) return petSay('Zzz… (shh, sleeping)');
   if (['play', 'trick', 'fetch'].includes(kind) && now.energy < 10) return petSay('Too tired… nap first?');
   if (kind === 'medicine' && !MEDICINE_CURES.includes(now.sick)) return petSay(now.sick === 'fleas' ? 'A bath would help more!' : 'I think I need the vet…');
-  if (kind === 'vet' && (pet.xp || 0) < VET_XP) return petSay(`The vet costs ${VET_XP} XP`);
+  if (kind === 'vet' && (pet.xp || 0) - VET_XP < lvXp(now.level)) return petSay(`The vet costs ${VET_XP} XP`);   // never costs a level
   petBusy = true; setTimeout(() => petBusy = false, 1000);
   let xp = { trick: 8, fetch: 3 + caught * 2, vet: -VET_XP, scoop: 3 }[kind] ?? 5;
   const up = { act: kind, actBy: me.uid, actAt: serverTimestamp(), actN: increment(1) };

@@ -526,7 +526,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 #gpClose{position:absolute;top:8px;right:8px;color:#fff}
 #gamePanel h3{font-size:16px;margin:2px 0 10px}#gamePanel .gstat{font-size:13px;opacity:.85;margin:8px 0}
 .gpick{display:flex;flex-direction:column;gap:8px}.gpick button{padding:12px;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-weight:600}
-.gcustom{width:min(440px,100%);margin:0 auto}.gcanvas{width:100%;display:block;border-radius:14px;touch-action:none;user-select:none}
+.gcustom{width:min(440px,100%);margin:0 auto}.gcanvas{display:block;max-width:100%;max-height:52vh;width:auto;height:auto;margin:0 auto;border-radius:14px;touch-action:none;user-select:none}
 .pool .gcanvas,.gcustom:has(canvas[style*="560"]) .gcanvas{border-radius:10px}
 .ghelp{font-size:14px;opacity:.9;margin:6px 0 12px;line-height:1.4}.gbig{padding:12px 34px;border-radius:14px;background:#30d158;color:#000;font-weight:800;font-size:17px}
 .gres{display:flex;gap:10px;justify-content:center;margin-top:12px}.gres>div{flex:1;background:rgba(255,255,255,.08);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}.gres span{font-size:24px;font-weight:800}.gres small{font-size:11px;opacity:.75;text-transform:uppercase}
@@ -2745,7 +2745,7 @@ function roundShell(el, ctx, game) {
       el.innerHTML = `<p class="ghelp">${game.help}</p><button class="gbig">Start</button>${results()}`;
       const b = el.querySelector('.gbig');
       b.onclick = async () => {
-        b.disabled = true; b.textContent = 'Loading…';
+        b.disabled = true; b.textContent = 'Loading…'; c.claim?.();
         try { el.innerHTML = ''; run = await game.play(el, c, res => { run = null; c.commitResult(res); }); }
         catch (e) { b.disabled = false; b.textContent = 'Start'; el.innerHTML = `<p class="ghelp">Couldn't load the game. Check your internet and try again.</p>`; }
       };
@@ -2818,7 +2818,7 @@ const anagrams = {
       row.onclick = e => { const t = e.target.closest('[data-t]'); if (t && !pick.includes(+t.dataset.t)) { pick.push(+t.dataset.t); paint(); } };
       el.querySelector('.an-acts').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a === 'back') { pick.pop(); paint(); } if (a === 'mix') { pick = []; letters = shuffle(letters); paint(); } if (a === 'go') submit(); };
       const key = e => {
-        if (e.target.closest('input,textarea')) return;
+        if (e.target?.closest?.('input,textarea')) return;
         if (e.key === 'Enter') { e.preventDefault(); submit(); } else if (e.key === 'Backspace') { pick.pop(); paint(); }
         else if (/^[a-z]$/i.test(e.key)) { const i = [...letters].findIndex((l, k) => l === e.key.toLowerCase() && !pick.includes(k)); if (i >= 0) { pick.push(i); paint(); } }
       };
@@ -3016,7 +3016,7 @@ const pool = {
   status(g, who) {
     if (g.winner !== null) return null;
     const grp = i => g.groups?.[i] ? ` (${g.groups[i] === 'solid' ? 'solids' : 'stripes'})` : '';
-    return `${who(0)}${grp(0)} vs ${who(1)}${grp(1)} · ${who(g.turn)}${who(g.turn) === 'You' ? 'r' : "'s"} shot${g.shot?.note ? ` · last shot: ${who(g.shot.by)} ${g.shot.note}` : ''}`;
+    return `${who(0)}${grp(0)} vs ${who(1)}${grp(1)} · ${!g.players[g.turn] ? 'anyone can take the next shot' : `${who(g.turn)}${who(g.turn) === 'You' ? 'r' : "'s"} shot`}${g.shot?.note ? ` · last shot: ${who(g.shot.by)} ${g.shot.note}` : ''}`;
   },
   mount(el, ctx) {
     let c = ctx, B = unpack(c.g.balls), aim = null, drag = null, anim = null, seenShot = c.g.shot?.n || 0;
@@ -3064,7 +3064,7 @@ const cupPong = {
   status(g, who) {
     if (g.winner !== null) return null;
     const n = i => (g.cups[i].match(/1/g) || []).length;
-    return `${who(0)}: ${n(0)} cups left · ${who(1)}: ${n(1)} cups left · ${who(g.turn)}${who(g.turn) === 'You' ? 'r' : "'s"} turn (${g.throws} throw${g.throws > 1 ? 's' : ''})${g.last ? ` · ${who(g.last.by)} ${g.last.hit >= 0 ? 'made one! 🎯' : 'missed'}` : ''}`;
+    return `${who(0)}: ${n(0)} cups left · ${who(1)}: ${n(1)} cups left · ${!g.players[g.turn] ? 'anyone can throw next' : `${who(g.turn)}${who(g.turn) === 'You' ? 'r' : "'s"} turn`} (${g.throws} throw${g.throws > 1 ? 's' : ''})${g.last ? ` · ${who(g.last.by)} ${g.last.hit >= 0 ? 'made one! 🎯' : 'missed'}` : ''}`;
   },
   mount(el, ctx) {
     const W = 300, H = 420, TOP = 70, BOT = 380; let c = ctx, start = null, fly = null, raf;
@@ -3134,6 +3134,7 @@ function arcadeCtx(g) {
   const who = i => g.players[i] ? (g.players[i] === me.uid ? 'You' : firstName(g.players[i])) : 'Waiting…';
   const claim = () => seat === 1 && !(game || g).players[1] ? { 'game.players': [g.players[0], me.uid] } : {};
   return { g, seat, who, myTurn: seat !== null && g.turn === seat && g.winner === null,
+    claim: () => { const c = claim(); if (Object.keys(c).length) updateDoc(doc(db, 'calls', call.id), c).catch(() => {}); },
     commit: patch => { const cur = game || g, players = [...cur.players]; if (seat === 1 && !players[1]) players[1] = me.uid; saveGame({ ...cur, ...patch, players }); },
     commitResult: r => updateDoc(doc(db, 'calls', call.id), { [`game.r${seat}`]: r, ...claim() }).catch(e => toast("Couldn't save your score", e.message)) };
 }

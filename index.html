@@ -602,7 +602,9 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 
 /* ---------- clean monochrome look (inspo: black bubbles, gray cards, floating black dock) ---------- */
 :root{--bg:#fff;--surface:#fff;--surface2:#f4f4f5;--line:#efeff1;--bubble:#f2f2f4;--ink:#0f0f10;--ink-text:#fff;--dock:#0f0f10;--dock2:#232325}
-:root[data-theme=dark]{--bubble:#232325;--ink:#f5f5f7;--ink-text:#0f0f10;--dock:#1c1c1e;--dock2:#2c2c2e}
+:root[data-theme=dark]{--bubble:#232325;--ink:#f5f5f7;--ink-text:#0f0f10;--dock:#0b0b0c;--dock2:#232325}
+:root[data-theme=dark] #composer{border:1px solid #2c2c2e}
+.icon-btn{color:var(--text)}
 .me .bubble{background:var(--ink);color:var(--ink-text);border-radius:18px 18px 6px 18px}
 .them .bubble{border-radius:18px 18px 18px 6px}
 .btn.primary{background:var(--ink);color:var(--ink-text)}.btn.primary:hover{background:var(--ink);opacity:.85}

@@ -2766,7 +2766,8 @@ async function snapTile(uid) {
   const v = tileEls[uid]?.querySelector('video:not(.pip)');
   if (!call || !v?.videoWidth) return toast('Their camera is off');
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  tileEls[uid].classList.remove('flash'); void tileEls[uid].offsetWidth; tileEls[uid].classList.add('flash');
+  const t = tileEls[uid]; t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+  setTimeout(() => t.classList.remove('flash'), 600);   // otherwise it replays every time the tiles redraw
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)), file = new File([blob], 'huddle-photo.jpg', { type: 'image/jpeg' }), url = URL.createObjectURL(blob);
   chatNote(call.chatId, `📸 ${firstName(me.uid)} took a photo of ${firstName(uid)}`);   // like FaceTime: no secret photos
   toast('Photo taken', `of ${firstName(uid)}`, { actions: [

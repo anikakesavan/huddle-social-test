@@ -2882,7 +2882,7 @@ async function syncMovie() {
       } } });
     ytPlayer.vid = vid; return;
   }
-  followMovie();
+  // same movie already loaded: nothing to do here. Re-syncing on every redraw used to undo people's skips
 }
 function pushMovie(playing) {
   if (!ytPlayer?.getCurrentTime || !movie) return;
@@ -2908,6 +2908,7 @@ function onMovieChange(m) {
   const before = movie;
   if (m && before && m.vid === before.vid && m.at === before.at && m.pos === before.pos && m.playing === before.playing) return;   // just a heartbeat, the movie didn't change
   movie = m && { ...m, recvAt: Date.now() };
+  if (m && ytPlayer?.vid === m.vid) followMovie();   // someone played, paused or skipped
   if (m && m.vid !== before?.vid && m.by !== me.uid && !theaterOn) toast(`🎬 ${firstName(m.by)} started a movie`, 'Join them in the theater.', { actions: [['Watch', 'primary', () => setTheater(true)]], ms: 20000 });
   paintTheater();
 }

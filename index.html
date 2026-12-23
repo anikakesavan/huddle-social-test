@@ -607,7 +607,7 @@ label.lbl{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:-6px}
 .tile.flash::after{content:"";position:absolute;inset:0;background:#fff;animation:flash .5s ease-out forwards;pointer-events:none}
 @keyframes flash{from{opacity:.9}to{opacity:0}}
 #haveAcct{display:none}
-#login.invite #googleBtn,#login.invite .divider,#login.invite #emailIn,#login.invite #passIn,#login.invite #authRow{display:none}
+#login.invite #googleBtn,#login.invite .divider,#login.invite #emailIn,#login.invite #passIn,#login.invite #authRow{display:none!important}
 #login.invite #haveAcct{display:block}
 #login.invite #guestBtn{background:var(--ink,#0a84ff)!important;color:var(--ink-text,#fff)!important}
 .bg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}
@@ -1296,7 +1296,8 @@ onAuthStateChanged(auth, async u => {
     $('hello').textContent = `Hi, ${(d.name || '').split(' ')[0]}`;
     $('myHandle').textContent = d.username ? '@' + d.username : '';
     if (d.username) $('userModal').classList.add('hidden');
-    else if (!s.metadata.fromCache) askUsername();   // a cached copy can be old and missing the username
+    else if (!s.metadata.fromCache) askUsername();
+    else setTimeout(async () => { const f = await getDoc(doc(db, 'users', me.uid)).catch(() => null); if (f && !f.data()?.username) askUsername(); }, 1500);   // a cached copy can be old, so ask the server before prompting
     renderList();
   });
   setInterval(() => setDoc(doc(db, 'users', u.uid), { online: true, lastSeen: serverTimestamp() }, { merge: true }), 60000);

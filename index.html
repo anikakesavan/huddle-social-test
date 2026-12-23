@@ -2875,6 +2875,7 @@ async function syncMovie() {
       onReady: () => followMovie(),
       onStateChange: e => {   // you played, paused or skipped: tell everyone
         if (Date.now() < movieQuietUntil || !call || !movie || (e.data !== 1 && e.data !== 2)) return;
+        if (e.data === 1 && movie.playing) return followMovie();   // already playing for everyone (after an ad or buffering): just line up
         updateDoc(callRef(), { movie: { vid: movie.vid, playing: e.data === 1, pos: ytPlayer.getCurrentTime(), at: Date.now(), by: me.uid } }).catch(() => {});
       } } });
     ytPlayer.vid = vid; return;
